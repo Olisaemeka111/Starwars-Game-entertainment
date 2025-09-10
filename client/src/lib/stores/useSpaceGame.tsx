@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { subscribeWithSelector } from "zustand/middleware";
 import { useAudio } from "./useAudio";
 
-export type GamePhase = "ready" | "playing" | "ended";
+export type GamePhase = "menu" | "ready" | "playing" | "paused" | "ended";
 
 export type EnemyType = "scout" | "fighter" | "bomber";
 
@@ -30,14 +30,20 @@ export interface Laser {
 interface SpaceGameState {
   gamePhase: GamePhase;
   score: number;
+  highScore: number;
   wave: number;
   playerPosition: [number, number, number];
   playerHealth: number;
   enemies: Enemy[];
   lasers: Laser[];
+  isPaused: boolean;
+  gameSpeed: number;
+  difficulty: 'easy' | 'normal' | 'hard';
   
   // Actions
   startGame: () => void;
+  pauseGame: () => void;
+  resumeGame: () => void;
   restartGame: () => void;
   endGame: () => void;
   setPlayerPosition: (position: [number, number, number]) => void;
@@ -49,17 +55,23 @@ interface SpaceGameState {
   spawnEnemyWave: () => void;
   updateScore: (points: number) => void;
   damagePlayer: (damage: number) => void;
+  setDifficulty: (difficulty: 'easy' | 'normal' | 'hard') => void;
+  resetToMenu: () => void;
 }
 
 export const useSpaceGame = create<SpaceGameState>()(
   subscribeWithSelector((set, get) => ({
-    gamePhase: "ready",
+    gamePhase: "menu",
     score: 0,
+    highScore: parseInt(localStorage.getItem('starWarsHighScore') || '0'),
     wave: 1,
     playerPosition: [0, 0, 0],
     playerHealth: 100,
     enemies: [],
     lasers: [],
+    isPaused: false,
+    gameSpeed: 1.0,
+    difficulty: 'normal',
     
     startGame: () => {
       set({
@@ -68,7 +80,23 @@ export const useSpaceGame = create<SpaceGameState>()(
         wave: 1,
         playerHealth: 100,
         enemies: [],
-        lasers: []
+        lasers: [],
+        isPaused: false,
+        playerPosition: [0, 0, 0]
+      });
+    },
+    
+    pauseGame: () => {
+      set({ 
+        gamePhase: "paused", 
+        isPaused: true 
+      });
+    },
+    
+    resumeGame: () => {
+      set({ 
+        gamePhase: "playing", 
+        isPaused: false 
       });
     },
     
@@ -80,14 +108,41 @@ export const useSpaceGame = create<SpaceGameState>()(
         playerPosition: [0, 0, 0],
         playerHealth: 100,
         enemies: [],
-        lasers: []
+        lasers: [],
+        isPaused: false
       });
       // Auto-start after a brief delay
       setTimeout(() => get().startGame(), 1000);
     },
     
     endGame: () => {
-      set({ gamePhase: "ended" });
+      const state = get();
+      const newHighScore = Math.max(state.highScore, state.score);
+      localStorage.setItem('starWarsHighScore', newHighScore.toString());
+      set({ 
+        gamePhase: "ended", 
+        highScore: newHighScore 
+      });
+    },
+    
+    resetToMenu: () => {
+      set({
+        gamePhase: "menu",
+        score: 0,
+        wave: 1,
+        playerPosition: [0, 0, 0],
+        playerHealth: 100,
+        enemies: [],
+        lasers: [],
+        isPaused: false
+      });
+    },
+    
+    setDifficulty: (difficulty) => {
+      set({ difficulty });
+      // Adjust game speed based on difficulty
+      const speedMultiplier = difficulty === 'easy' ? 0.8 : difficulty === 'hard' ? 1.3 : 1.0;
+      set({ gameSpeed: speedMultiplier });
     },
     
     setPlayerPosition: (position) => {
@@ -195,44 +250,50 @@ export const useSpaceGame = create<SpaceGameState>()(
     
     spawnEnemyWave: () => {
       const state = get();
-      const enemyCount = Math.min(3 + state.wave, 8); // Increase enemies per wave, max 8
+      const difficultyMultiplier = state.difficulty === 'easy' ? 0.7 : state.difficulty === 'hard' ? 1.5 : 1.0;
+      const enemyCount = Math.min(Math.floor((3 + state.wave) * difficultyMultiplier), 12); // Increase enemies per wave, max 12
       const enemies: Enemy[] = [];
       
-      // Helper function to create different enemy types
+      // Helper function to create different enemy types with difficulty scaling
       const createEnemy = (type: EnemyType, id: string, position: [number, number, number]): Enemy => {
+        const healthMultiplier = state.difficulty === 'easy' ? 0.8 : state.difficulty === 'hard' ? 1.3 : 1.0;
+        const speedMultiplier = state.difficulty === 'easy' ? 0.8 : state.difficulty === 'hard' ? 1.2 : 1.0;
+        const damageMultiplier = state.difficulty === 'easy' ? 0.7 : state.difficulty === 'hard' ? 1.4 : 1.0;
+        const shootIntervalMultiplier = state.difficulty === 'easy' ? 1.3 : state.difficulty === 'hard' ? 0.7 : 1.0;
+        
         switch (type) {
           case "scout":
             return {
               id,
               position,
-              health: 30,
-              maxHealth: 30,
+              health: Math.floor(30 * healthMultiplier),
+              maxHealth: Math.floor(30 * healthMultiplier),
               type: "scout",
-              speed: 1.5,
-              damage: 15,
-              shootInterval: 1.5
+              speed: 1.5 * speedMultiplier * state.gameSpeed,
+              damage: Math.floor(15 * damageMultiplier),
+              shootInterval: 1.5 * shootIntervalMultiplier
             };
           case "fighter":
             return {
               id,
               position,
-              health: 60,
-              maxHealth: 60,
+              health: Math.floor(60 * healthMultiplier),
+              maxHealth: Math.floor(60 * healthMultiplier),
               type: "fighter",
-              speed: 1.0,
-              damage: 25,
-              shootInterval: 2.0
+              speed: 1.0 * speedMultiplier * state.gameSpeed,
+              damage: Math.floor(25 * damageMultiplier),
+              shootInterval: 2.0 * shootIntervalMultiplier
             };
           case "bomber":
             return {
               id,
               position,
-              health: 120,
-              maxHealth: 120,
+              health: Math.floor(120 * healthMultiplier),
+              maxHealth: Math.floor(120 * healthMultiplier),
               type: "bomber",
-              speed: 0.6,
-              damage: 40,
-              shootInterval: 3.0
+              speed: 0.6 * speedMultiplier * state.gameSpeed,
+              damage: Math.floor(40 * damageMultiplier),
+              shootInterval: 3.0 * shootIntervalMultiplier
             };
         }
       };

@@ -3,8 +3,11 @@ import { Suspense, useEffect, useState } from "react";
 import { KeyboardControls } from "@react-three/drei";
 import { useAudio } from "./lib/stores/useAudio";
 import { useSpaceGame } from "./lib/stores/useSpaceGame";
+import { useSettings } from "./lib/stores/useSettings";
 import { GameHUD } from "./components/game/GameHUD";
 import { SpaceEnvironment } from "./components/game/SpaceEnvironment";
+import { MainMenu } from "./components/ui/MainMenu";
+import { PauseMenu } from "./components/ui/PauseMenu";
 import "@fontsource/inter";
 
 // WebGL detection function
@@ -26,11 +29,13 @@ const controls = [
   { name: "rightward", keys: ["KeyD", "ArrowRight"] },
   { name: "shoot", keys: ["Space"] },
   { name: "boost", keys: ["ShiftLeft", "ShiftRight"] },
+  { name: "pause", keys: ["Escape"] },
 ];
 
 // Main App component
 function App() {
-  const { gamePhase, startGame } = useSpaceGame();
+  const { gamePhase, startGame, pauseGame, resumeGame } = useSpaceGame();
+  const { graphicsQuality, enableShadows, frameRateLimit } = useSettings();
   const [showCanvas, setShowCanvas] = useState(false);
   const [webGLSupported, setWebGLSupported] = useState(true);
   const [canvasError, setCanvasError] = useState<string | null>(null);
@@ -47,12 +52,28 @@ function App() {
     }
   }, []);
 
-  // Start game automatically
+  // Start game automatically when ready
   useEffect(() => {
     if (gamePhase === "ready") {
       setTimeout(() => startGame(), 1000);
     }
   }, [gamePhase, startGame]);
+  
+  // Handle pause/resume with ESC key
+  useEffect(() => {
+    const handleKeyPress = (event: KeyboardEvent) => {
+      if (event.code === 'Escape') {
+        if (gamePhase === 'playing') {
+          pauseGame();
+        } else if (gamePhase === 'paused') {
+          resumeGame();
+        }
+      }
+    };
+    
+    window.addEventListener('keydown', handleKeyPress);
+    return () => window.removeEventListener('keydown', handleKeyPress);
+  }, [gamePhase, pauseGame, resumeGame]);
 
   if (!showCanvas) {
     return (
@@ -109,22 +130,29 @@ function App() {
 
   return (
     <div style={{ width: '100vw', height: '100vh', position: 'relative', overflow: 'hidden' }}>
+      {/* Main Menu */}
+      <MainMenu />
+      
+      {/* Pause Menu */}
+      <PauseMenu />
+      
+      {/* Ready Screen */}
       {gamePhase === 'ready' && (
         <div className="absolute inset-0 flex items-center justify-center bg-black text-white z-10">
           <div className="text-center">
             <h1 className="text-6xl font-bold mb-4 text-yellow-400">STAR WARS</h1>
             <h2 className="text-3xl mb-8">Space Combat</h2>
             <p className="text-xl mb-4">Use WASD or Arrow Keys to move</p>
-            <p className="text-xl mb-4">SPACE to shoot</p>
+            <p className="text-xl mb-4">SPACE to shoot | ESC to pause</p>
             <p className="text-xl">Get ready...</p>
           </div>
         </div>
       )}
 
-      {(gamePhase === 'playing' || gamePhase === 'ended') && (
+      {(gamePhase === 'playing' || gamePhase === 'paused' || gamePhase === 'ended') && (
         <KeyboardControls map={controls}>
           <Canvas
-            shadows
+            shadows={enableShadows}
             camera={{
               position: [0, 5, 10],
               fov: 75,
@@ -132,11 +160,12 @@ function App() {
               far: 1000
             }}
             gl={{
-              antialias: true,
+              antialias: graphicsQuality === 'high',
               powerPreference: "high-performance",
               alpha: false,
               preserveDrawingBuffer: false
             }}
+            frameloop={gamePhase === 'playing' ? 'always' : 'demand'}
             onCreated={(state) => {
               console.log('Canvas created successfully', state.gl.getContext());
               
