@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { subscribeWithSelector } from "zustand/middleware";
+import { useAudio } from "./useAudio";
 
 export type GamePhase = "ready" | "playing" | "ended";
 
@@ -128,6 +129,10 @@ export const useSpaceGame = create<SpaceGameState>()(
             get().removeLaser(laserId);
             get().updateScore(100);
             
+            // Play explosion sound by accessing the audio store directly
+            useAudio.getState().playExplosion();
+            console.log('Enemy destroyed - explosion sound played');
+            
             // Check if wave is complete
             if (state.enemies.length <= 1) {
               setTimeout(() => {
@@ -150,6 +155,9 @@ export const useSpaceGame = create<SpaceGameState>()(
           console.log('Enemy laser hit player');
           get().removeLaser(laserId);
           get().damagePlayer(20);
+          
+          // Play hit sound when player is damaged
+          useAudio.getState().playHit();
         }
       }
     },

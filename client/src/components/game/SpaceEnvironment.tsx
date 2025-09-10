@@ -9,7 +9,7 @@ import { GameLighting } from './GameLighting';
 
 export function SpaceEnvironment() {
   const { enemies, lasers, spawnEnemyWave } = useSpaceGame();
-  const { setBackgroundMusic, setHitSound, setSuccessSound } = useAudio();
+  const { setBackgroundMusic, setHitSound, setSuccessSound, setLaserSound, setExplosionSound } = useAudio();
   
   // Initialize audio
   useEffect(() => {
@@ -17,23 +17,24 @@ export function SpaceEnvironment() {
     const hitAudio = new Audio('/sounds/hit.mp3');
     const successAudio = new Audio('/sounds/success.mp3');
     
+    // Use existing sounds for laser and explosion effects
+    const laserAudio = new Audio('/sounds/hit.mp3'); // Repurpose hit sound for lasers
+    const explosionAudio = new Audio('/sounds/success.mp3'); // Repurpose success sound for explosions
+    
     bgMusic.loop = true;
-    bgMusic.volume = 0.3;
+    bgMusic.volume = 0.2;
     
     setBackgroundMusic(bgMusic);
     setHitSound(hitAudio);
     setSuccessSound(successAudio);
-    
-    // Start background music
-    bgMusic.play().catch(error => {
-      console.log("Background music play prevented:", error);
-    });
+    setLaserSound(laserAudio);
+    setExplosionSound(explosionAudio);
     
     return () => {
       bgMusic.pause();
       bgMusic.currentTime = 0;
     };
-  }, [setBackgroundMusic, setHitSound, setSuccessSound]);
+  }, [setBackgroundMusic, setHitSound, setSuccessSound, setLaserSound, setExplosionSound]);
   
   // Spawn initial enemies
   useEffect(() => {

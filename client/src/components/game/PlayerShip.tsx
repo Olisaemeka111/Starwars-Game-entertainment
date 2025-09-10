@@ -15,7 +15,7 @@ export function PlayerShip() {
     addLaser, 
     gamePhase 
   } = useSpaceGame();
-  const { playHit } = useAudio();
+  const { playHit, playLaser } = useAudio();
   
   const [, getKeys] = useKeyboardControls();
   const lastShotTime = useRef(0);
@@ -73,6 +73,7 @@ export function PlayerShip() {
         isPlayer: true,
         life: 3
       });
+      playLaser(); // Play laser sound effect
       console.log('Player shot laser');
     }
     
